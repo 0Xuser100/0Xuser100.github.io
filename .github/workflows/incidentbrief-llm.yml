@@ -1,0 +1,54 @@
+name: IncidentBrief model release
+on:
+  pull_request:
+    paths: ['projects/incidentbrief-llm/**', '.github/workflows/incidentbrief-llm.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train-and-serve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: projects/incidentbrief-llm
+    env:
+      VLLM_API_KEY: ci-ephemeral-loopback
+      TOKENIZERS_PARALLELISM: 'false'
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU training dependencies
+        run: |
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          pip install --no-cache-dir -r requirements.txt
+      - name: Train and evaluate LoRA
+        run: python train.py
+      - name: Publish evaluation and adapter
+        uses: actions/upload-artifact@v4
+        with:
+          name: incidentbrief-evaluation-and-adapter
+          path: |
+            projects/incidentbrief-llm/artifacts/report.json
+            projects/incidentbrief-llm/artifacts/adapter
+      - name: Serve merged model on CPU
+        run: |
+          docker compose pull
+          docker image inspect vllm/vllm-openai-cpu:latest-x86_64 --format '{{index .RepoDigests 0}}' > artifacts/serving-image.txt
+          docker compose up -d --wait --wait-timeout 420
+          python verify.py
+      - name: Print server diagnostics and stop
+        if: always()
+        run: |
+          docker compose logs --tail 75
+          docker compose down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: incidentbrief-serving
+          path: |
+            projects/incidentbrief-llm/artifacts/serving.json
+            projects/incidentbrief-llm/artifacts/serving-image.txt

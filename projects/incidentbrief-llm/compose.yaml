@@ -1,0 +1,19 @@
+services:
+  inference:
+    image: ${VLLM_CPU_IMAGE:-vllm/vllm-openai-cpu:latest-x86_64}
+    ports:
+      - "127.0.0.1:18082:8000"
+    volumes:
+      - ./artifacts/model:/model:ro
+    environment:
+      VLLM_API_KEY: ${VLLM_API_KEY:?Set an API key for the local server}
+      VLLM_CPU_KVCACHE_SPACE: "1"
+      VLLM_CPU_OMP_THREADS_BIND: auto
+      OMP_NUM_THREADS: "2"
+    shm_size: "1gb"
+    command: ["--model", "/model", "--served-model-name", "incidentbrief", "--dtype", "bfloat16", "--max-model-len", "512", "--max-num-seqs", "2"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
