@@ -1,0 +1,41 @@
+name: Arabic voice tickets
+on:
+  pull_request:
+    paths: ['projects/arabic-voice-tickets/**', '.github/workflows/arabic-voice-tickets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: projects/arabic-voice-tickets
+    env:
+      WHISPER_MODEL: tiny
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run service and CPU speech evaluation
+        run: |
+          set -euo pipefail
+          export TICKET_API_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$TICKET_API_TOKEN"
+          trap 'docker compose logs --tail=40; docker compose down -v' EXIT
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install -q scikit-learn==1.7.2
+          docker compose up --build -d
+          curl --retry 100 --retry-all-errors --retry-delay 3 -fsS localhost:18181/ready
+          python evaluate.py
+          zip -q arabic-voice-tickets.zip app.py routing.py training.json evaluation.json evaluate.py requirements.txt Dockerfile compose.yaml README.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arabic-voice-ticket-evidence
+          path: |
+            projects/arabic-voice-tickets/voice-evaluation.json
+            projects/arabic-voice-tickets/arabic-voice-tickets.zip

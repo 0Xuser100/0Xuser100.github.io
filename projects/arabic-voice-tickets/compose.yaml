@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    environment:
+      TICKET_API_TOKEN: ${TICKET_API_TOKEN:?set a token}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      HF_HUB_DISABLE_XET: "1"
+    ports: ["127.0.0.1:18181:8000"]
+    volumes:
+      - tickets:/data
+      - models:/home/voice/.cache
+volumes:
+  tickets:
+  models:
