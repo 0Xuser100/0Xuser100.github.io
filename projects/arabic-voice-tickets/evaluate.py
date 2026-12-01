@@ -72,6 +72,10 @@ def evaluate():
                 status, reviewed = api("/tickets/" + result["id"], b'{"destination":"account"}', name,
                                        method="PATCH", content_type="application/json")
                 assert status == 200 and reviewed["reviewed"] and reviewed["destination"] == "account"
+                status, persisted = api("/tickets/" + result["id"], None, name, method="GET")
+                assert status == 200 and persisted["destination"] == "account"
+                status, queue = api("/review-queue", None, name, method="GET")
+                assert status == 200 and all(row["id"] != result["id"] for row in queue["tickets"])
                 ref = normalize(references[name]).split()
                 distance = edit_distance(ref, normalize(result["transcript"]).split())
                 audio.append({"file": name, "word_errors": distance, "reference_words": len(ref),

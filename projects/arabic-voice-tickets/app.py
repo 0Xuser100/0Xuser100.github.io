@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from faster_whisper import WhisperModel
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
@@ -133,3 +133,22 @@ def review(ticket_id: str, decision: Decision):
         if not result.rowcount:
             raise HTTPException(404, "Unknown ticket")
         return public(conn.execute("SELECT * FROM tickets WHERE id=?", (ticket_id,)).fetchone())
+
+
+@app.get("/tickets/{ticket_id}", dependencies=[Depends(authorize)])
+def get_ticket(ticket_id: str):
+    with database() as conn:
+        row = conn.execute("SELECT * FROM tickets WHERE id=?", (ticket_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Unknown ticket")
+        return public(row)
+
+
+@app.get("/review-queue", dependencies=[Depends(authorize)])
+def review_queue(after: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100)):
+    with database() as conn:
+        rows = conn.execute("""SELECT rowid AS cursor,* FROM tickets
+            WHERE destination='review' AND reviewed=0 AND rowid>? ORDER BY rowid LIMIT ?""",
+            (after, limit)).fetchall()
+    return {"tickets": [public(row) for row in rows],
+            "next_cursor": rows[-1]["cursor"] if len(rows) == limit else None}

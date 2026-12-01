@@ -8,7 +8,7 @@ services:
     ports: ["127.0.0.1:18181:8000"]
     volumes:
       - tickets:/data
-      - models:/home/voice/.cache
+      - models:/home/ticketapp/.cache
 volumes:
   tickets:
   models:

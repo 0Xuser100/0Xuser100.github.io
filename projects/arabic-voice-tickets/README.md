@@ -14,6 +14,8 @@ curl -fsS -X PATCH localhost:18181/tickets/TICKET_ID -H "Authorization: Bearer $
   -H "Content-Type: application/json" -d '{"destination":"delivery"}'
 ```
 
+Operators use `GET /review-queue?after=0&limit=25` to page through pending tickets and `GET /tickets/{id}` to read a stored decision.
+
 Audio input is mono PCM16 WAV up to 60 seconds and 8 MiB. The API bounds concurrent inference and returns HTTP 429 with Retry-After during overload. Replaying a completed request with the same idempotency key returns the stored ticket. Reusing it with different audio returns HTTP 409. SQLite WAL and a unique constraint protect the persistent record. Raw audio stays in memory. The SQLite volume contains transcripts and should be managed accordingly. One shared bearer credential serves a single trusted team; separate reviewer roles, managed secrets, authentication at ingress, retention policies and capacity testing are deployment follow-ups.
 
 ## Study and reproduce
