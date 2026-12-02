@@ -17,7 +17,7 @@ concurrency:
 jobs:
   validate:
     name: Check website files
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -32,6 +32,16 @@ jobs:
           node --check dist/motion.js
       - name: Check assets, links, and bilingual content
         run: python3 scripts/check-site.py
+      - name: Install browser checks
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Check the project explorer in Chromium
+        run: python scripts/check-showcase.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: showcase-previews
+          path: showcase-*.png
       - name: Upload website artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
@@ -42,7 +52,7 @@ jobs:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -63,3 +73,15 @@ jobs:
         env:
           SITE_URL: ${{ steps.deployment.outputs.page_url }}
         run: python3 scripts/verify-live.py
+
+      - name: Verify live explorer in Chromium
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python scripts/check-showcase.py "$SITE_URL?release=$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-showcase-previews
+          path: showcase-*.png
