@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,6 +43,13 @@ jobs:
         with:
           name: showcase-previews
           path: showcase-*.png
+      - name: Verify published main release
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api 'repos/{owner}/{repo}/actions/runs?head_sha=ed93ddc31e2c6947021f10740267e22b9efd470f' --jq '.workflow_runs[] | [.id, .status, .conclusion] | @tsv'
+          python scripts/check-showcase.py "https://0xuser100.github.io/?release=ed93ddc31e2c6947021f10740267e22b9efd470f"
       - name: Upload website artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
